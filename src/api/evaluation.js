@@ -1,5 +1,15 @@
 import { createHttpClient } from './client';
-import { mockCourseJoinResponse, mockStudentJoinResponse, mockStudentNames, mockKwaResponse } from './mock';
+import {
+  mockCourseJoinResponse,
+  mockStudentJoinResponse,
+  mockStudentPotentialResponse,
+  mockStudentAdaptResponse,
+  mockCourseKwaResponse,
+  mockStudentKwaResponse,
+  mockStudentHomeworkKwaResponse,
+  mockCourseOptResponse,
+  mockStudentOptResponse
+} from './mock';
 
 const PREFIX = '/evaluation/dissertation';
 
@@ -16,29 +26,45 @@ export function createEvaluationApi(options = {}) {
   const finalEndpoints = {
     courseJoin: `${PREFIX}/coursejoin`,
     studentJoin: `${PREFIX}/studentjoin`,
+    studentPotential: `${PREFIX}/studentpotential`,
+    studentAdapt: `${PREFIX}/studentadapt`,
     courseKwa: `${PREFIX}/coursekwa`,
     studentKwa: `${PREFIX}/studentkwa`,
+    studentHomeworkKwa: `${PREFIX}/studenthomeworkkwa`,
+    courseOpt: `${PREFIX}/courseopt`,
+    studentOpt: `${PREFIX}/opt`,
     ...endpoints
   };
 
+  const withMock = (mockValue, fn) => useMock ? Promise.resolve(mockValue) : fn();
+
   return {
-    async getCourseJoin(courseId) {
-      if (useMock) return mockCourseJoinResponse;
-      return client.post(finalEndpoints.courseJoin, { courseid: courseId });
+    getCourseJoin(courseId) {
+      return withMock(mockCourseJoinResponse, () => client.post(finalEndpoints.courseJoin, { courseid: courseId }));
     },
-    async getStudentJoin(courseId) {
-      if (useMock) return mockStudentJoinResponse;
-      return client.post(finalEndpoints.studentJoin, { courseid: courseId });
+    getStudentJoin(courseId) {
+      return withMock(mockStudentJoinResponse, () => client.post(finalEndpoints.studentJoin, { courseid: courseId }));
     },
-    async getKwa(courseId, stuId) {
-      if (useMock) return mockKwaResponse;
-      if (stuId) {
-        return client.post(finalEndpoints.studentKwa, { courseid: courseId, stuid: stuId });
-      }
-      return client.post(finalEndpoints.courseKwa, { courseid: courseId });
+    getStudentPotential(stuId, courseId) {
+      return withMock(mockStudentPotentialResponse, () => client.post(finalEndpoints.studentPotential, { stuid: stuId, courseid: courseId }));
     },
-    async getStudentNameMap() {
-      return mockStudentNames;
+    getStudentAdapt(stuId, courseId) {
+      return withMock(mockStudentAdaptResponse, () => client.post(finalEndpoints.studentAdapt, { stuid: stuId, courseid: courseId }));
+    },
+    getCourseKwa(courseId) {
+      return withMock(mockCourseKwaResponse, () => client.post(finalEndpoints.courseKwa, { courseid: courseId }));
+    },
+    getStudentKwa(stuId, courseId) {
+      return withMock(mockStudentKwaResponse, () => client.post(finalEndpoints.studentKwa, { stuid: stuId, courseid: courseId }));
+    },
+    getStudentHomeworkKwa(stuId, courseId) {
+      return withMock(mockStudentHomeworkKwaResponse, () => client.post(finalEndpoints.studentHomeworkKwa, { stuid: stuId, courseid: courseId }));
+    },
+    getCourseOpt(courseId) {
+      return withMock(mockCourseOptResponse, () => client.post(finalEndpoints.courseOpt, { courseid: courseId }));
+    },
+    getStudentOpt(stuId, courseId) {
+      return withMock(mockStudentOptResponse, () => client.post(finalEndpoints.studentOpt, { stuid: stuId, courseid: courseId }));
     }
   };
 }

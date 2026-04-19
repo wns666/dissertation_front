@@ -1,16 +1,22 @@
+const weekKeys = Array.from({ length: 16 }, (_, index) => `第${index + 1}周`);
+
 export const mockCourseJoinResponse = {
   code: 200,
   msg: 'course join success',
   data: {
-    '第1周': 0.56,
-    '第2周': 0.70,
-    '第3周': 0.65,
-    '第4周': 0.56,
-    '第5周': 0.54,
-    '第6周': 0.73,
-    '第7周': 0.61,
-    '第8周': 0.52,
-    '预测值': 0.54
+    '第1周': 0.76,
+    '第2周': 0.74,
+    '第3周': 0.71,
+    '第4周': 0.69,
+    '第5周': 0.67,
+    '第6周': 0.65,
+    '第7周': 0.63,
+    '第8周': 0.62,
+    '第9周': 0.60,
+    '第10周': 0.58,
+    '第11周': 0.57,
+    '第12周': 0.55,
+    '预测值': 0.53
   }
 };
 
@@ -18,92 +24,195 @@ export const mockStudentJoinResponse = {
   code: 200,
   msg: 'student join success',
   data: {
-    U_10001: [0.72, 0.92, 0.76, 0.65, 0.80, 0.93, 0.50, 0.71, 0.67],
-    U_10002: [0.48, 0.57, 0.88, 0.33, 0.61, 0.72, 0.78, 0.33, 0.50],
-    U_10003: [0.32, 0.71, 0.52, 0.47, 0.29, 0.58, 0.82, 0.28, 0.46],
-    U_10004: [0.73, 0.24, 0.31, 0.84, 0.55, 0.51, 0.79, 0.58, 0.63],
-    U_10005: [0.65, 1.00, 0.59, 0.53, 0.27, 0.37, 0.84, 0.23, 0.47],
-    U_10006: [0.26, 0.81, 0.50, 0.76, 0.61, 0.71, 0.73, 0.24, 0.48],
-    U_10007: [0.77, 0.80, 0.89, 0.62, 0.67, 0.85, 0.37, 0.75, 0.63],
-    U_10008: [0.20, 0.63, 0.36, 0.36, 0.75, 0.53, 0.27, 0.70, 0.56],
-    U_10009: [0.44, 0.55, 0.72, 0.32, 0.37, 0.76, 0.28, 0.80, 0.62],
-    U_10010: [0.71, 0.58, 0.73, 0.61, 0.46, 0.80, 0.32, 0.21, 0.41]
-  }
-};
-
-export const mockKwaResponse = {
-  code: 200,
-  msg: 'course kwa success',
-  data: {
-    courseId: 'C_770738',
-    kwa: buildWeekMap((week) => ({
-      'AVL树-研究能力': clamp(0.84 - week * 0.012),
-      '队列-理解能力': clamp(0.78 - week * 0.008),
-      '上溢与下溢-问题分析与应用能力': clamp(0.76 - week * 0.01),
-      '节点插入与删除-工具使用能力': clamp(0.74 - week * 0.009),
-      '二叉搜索树-解决方案设计与开发能力': clamp(0.69 - week * 0.011),
-      '排序-项目管理能力': clamp(0.62 - week * 0.008)
-    })),
-    '关键字': buildWeekMap((week) => ({
-      'AVL树': clamp(0.86 - week * 0.012),
-      '队列': clamp(0.79 - week * 0.008),
-      '上溢与下溢': clamp(0.76 - week * 0.01),
-      '节点插入与删除': clamp(0.72 - week * 0.01),
-      '二叉搜索树': clamp(0.70 - week * 0.011),
-      '排序': clamp(0.64 - week * 0.008),
-      '树的遍历': clamp(0.67 - week * 0.008),
-      '多路搜索树': clamp(0.61 - week * 0.006)
-    })),
-    '能力': buildWeekMap((week) => ({
-      '工程知识运用能力': clamp(0.88 - week * 0.01),
-      '工程与社会影响评价能力': clamp(0.84 - week * 0.008),
-      '沟通与团队协作能力': clamp(0.80 - week * 0.007),
-      '理解能力': clamp(0.89 - week * 0.006),
-      '解决方案设计与开发能力': clamp(0.58 + week * 0.006),
-      '项目管理能力': clamp(0.46 + week * 0.004),
-      '工具使用能力': clamp(0.83 - week * 0.004),
-      '问题分析与应用能力': clamp(0.80 - week * 0.005),
-      '研究能力': clamp(0.52 + week * 0.003),
-      '直接应用能力': clamp(0.77 - week * 0.005)
-    })),
-    '知识单元': buildWeekMap((week) => ({
-      '树结构': {
-        'AVL树': clamp(0.86 - week * 0.012),
-        '二叉搜索树': clamp(0.72 - week * 0.01),
-        '树的遍历': clamp(0.69 - week * 0.008)
-      },
-      '线性结构': {
-        '队列': clamp(0.80 - week * 0.007),
-        '栈': clamp(0.75 - week * 0.006)
-      },
-      '排序与检索': {
-        '排序': clamp(0.66 - week * 0.005),
-        '多路搜索树': clamp(0.61 - week * 0.006)
-      }
-    }))
+    U_12950090: [0.81, 0.77, 0.73, 0.69, 0.72, 0.70, 0.68, 0.66, 0.64, 0.62, 0.60, 0.58, 0.56],
+    U_12950091: [0.73, 0.70, 0.00, 0.68, 0.64, 0.63, 0.61, 0.60, 0.57, 0.54, 0.53, 0.51, 0.49],
+    U_12950092: [0.65, 0.68, 0.62, 0.66, 0.69, 0.72, 0.70, 0.71, 0.67, 0.65, 0.62, 0.61, 0.58],
+    U_12950093: [0.59, 0.63, 0.60, 0.58, 0.61, 0.66, 0.64, 0.62, 0.59, 0.55, 0.52, 0.50, 0.47],
+    U_12950094: [0.88, 0.84, 0.82, 0.79, 0.76, 0.73, 0.71, 0.68, 0.66, 0.65, 0.63, 0.60, 0.58]
   }
 };
 
 export const mockStudentNames = {
-  U_10001: '王治馨',
-  U_10002: '朱学京',
-  U_10003: '吴瀚洁',
-  U_10004: '陶逸羽',
-  U_10005: '蒋明孝',
-  U_10006: '张欣宇',
-  U_10007: '仇科东',
-  U_10008: '左睿迪',
-  U_10009: '廖源哲',
-  U_10010: '丁孙鹏'
+  U_12950090: '王*',
+  U_12950091: '李*',
+  U_12950092: '张*',
+  U_12950093: '赵*',
+  U_12950094: '孙*'
 };
 
+export const mockStudentPotentialResponse = {
+  code: 200,
+  msg: 'student potential success',
+  data: {
+    stuId: 'U_12950090',
+    stuName: '王*',
+    '学习敏锐度与初次认识效能': 0.81,
+    '知识迁移率与巩固速率': 0.74,
+    '挑战偏好与学术韧性': 0.62,
+    '学习稳定性与持续投入度': 0.57
+  }
+};
+
+export const mockStudentAdaptResponse = {
+  code: 200,
+  msg: 'student adapt success',
+  data: {
+    stuId: 'U_12950090',
+    stuName: '王*',
+    '难度适应系数': 0.72,
+    '知识广度与深度适应性': 0.68,
+    '知识迁移速率': 0.63,
+    '错误后提升率': 0.79,
+    '答题稳定性': 0.61
+  }
+};
+
+export const mockCourseOptResponse = {
+  code: 200,
+  msg: 'course opt success',
+  data: {
+    '报告元信息': { '课程ID': 'C_770738' },
+    '一、班级整体状态描述': {
+      '整体参与状态': '课程整体参与度处于中高水平，但后期呈缓慢下降趋势。',
+      '学习表现概况': '多数学生在中前期参与较积极，后续出现分层。'
+    },
+    '二、关键问题识别与归因分析': {
+      '问题一': '部分学生在后半程参与衰减明显，可能与作业难度提升及反馈滞后有关。',
+      '问题二': '不同知识单元之间掌握度差异较大，说明知识迁移存在不足。'
+    },
+    '三、教学改进建议': {
+      '建议一': '增加关键周的形成性反馈频率，提前识别参与下降学生。',
+      '建议二': '针对薄弱知识单元设计分层练习与针对性讲解。'
+    },
+    '四、专业知识溯源': {
+      '关联知识点': '可重点关注高频失分关键词与核心能力维度之间的耦合关系。'
+    }
+  }
+};
+
+export const mockStudentOptResponse = {
+  code: 200,
+  msg: 'student opt success',
+  data: {
+    '报告元信息': {
+      '学生ID': 'U_12950090',
+      '学生姓名': '王*',
+      '课程ID': 'C_770738'
+    },
+    '一、学习特质摘要': {
+      '特质概括': '该生学习敏锐度较好，具备较强的初次理解能力，但持续投入稳定性一般。'
+    },
+    '二、知识点掌握分析': {
+      '优势知识点': '字符串匹配、树结构基础',
+      '薄弱知识点': '复杂结构迁移应用、综合设计类题目'
+    },
+    '三、行为趋势与预警': {
+      '趋势判断': '近期参与度出现轻微下降，需要关注后续波动。'
+    },
+    '四、个性化学习建议': {
+      '建议一': '每周对薄弱知识点进行一次回顾与整理。',
+      '建议二': '在综合题训练中优先练习迁移型任务。'
+    },
+    '五、建议依据说明': {
+      '依据': '综合参与度变化、KWA掌握度、潜力画像与适应能力画像生成。'
+    }
+  }
+};
+
+export const mockCourseKwaResponse = {
+  code: 200,
+  msg: 'course kwa success',
+  data: buildMasteryPayload('C_770738', null, 0.0)
+};
+
+export const mockStudentKwaResponse = {
+  code: 200,
+  msg: 'student kwa success',
+  data: buildMasteryPayload('C_770738', 'U_12950090', -0.06)
+};
+
+export const mockStudentHomeworkKwaResponse = {
+  code: 200,
+  msg: 'student homework kwa success',
+  data: buildHomeworkPayload()
+};
+
+function buildMasteryPayload(courseId, stuId, shift = 0) {
+  return {
+    ...(stuId ? { stuId, stuName: '王*' } : {}),
+    courseId,
+    kwa: buildWeekMap((week) => ({
+      'AVL树-研究能力': clamp(0.86 - week * 0.012 + shift),
+      'KMP算法-理解能力': clamp(0.84 - week * 0.010 + shift),
+      '快速排序-工具使用能力': clamp(0.78 - week * 0.008 + shift),
+      'B树-解决方案设计与开发能力': clamp(0.74 - week * 0.009 + shift),
+      '拓扑排序-问题分析与应用能力': clamp(0.72 - week * 0.008 + shift)
+    })),
+    '关键字': buildWeekMap((week) => ({
+      'AVL树': clamp(0.88 - week * 0.010 + shift),
+      'KMP算法': clamp(0.85 - week * 0.010 + shift),
+      '快速排序': clamp(0.79 - week * 0.008 + shift),
+      'B树': clamp(0.76 - week * 0.008 + shift),
+      '拓扑排序': clamp(0.74 - week * 0.008 + shift),
+      '图遍历': clamp(0.71 - week * 0.007 + shift)
+    })),
+    '能力': buildWeekMap((week) => ({
+      '工程知识运用能力': clamp(0.86 - week * 0.008 + shift),
+      '工程与社会影响评价能力': clamp(0.82 - week * 0.007 + shift),
+      '沟通与团队协作能力': clamp(0.79 - week * 0.006 + shift),
+      '理解能力': clamp(0.88 - week * 0.005 + shift),
+      '解决方案设计与开发能力': clamp(0.62 + week * 0.004 + shift),
+      '项目管理能力': clamp(0.55 + week * 0.003 + shift),
+      '工具使用能力': clamp(0.81 - week * 0.004 + shift),
+      '问题分析与应用能力': clamp(0.80 - week * 0.004 + shift),
+      '研究能力': clamp(0.57 + week * 0.003 + shift),
+      '直接应用能力': clamp(0.76 - week * 0.004 + shift)
+    })),
+    '知识单元': buildWeekMap((week) => ({
+      '树结构': {
+        'AVL树': clamp(0.88 - week * 0.009 + shift),
+        'B树': clamp(0.77 - week * 0.008 + shift)
+      },
+      '字符串': {
+        'KMP算法': clamp(0.84 - week * 0.009 + shift)
+      },
+      '排序': {
+        '快速排序': clamp(0.79 - week * 0.007 + shift)
+      },
+      '图论': {
+        '拓扑排序': clamp(0.75 - week * 0.007 + shift),
+        '图遍历': clamp(0.71 - week * 0.006 + shift)
+      }
+    }))
+  };
+}
+
+function buildHomeworkPayload() {
+  return {
+    stuId: 'U_12950090',
+    stuName: '王*',
+    courseId: 'C_770738',
+    kwa: buildWeekMap((week) => ({
+      '快速排序-工具使用能力': clamp(0.71 - week * 0.006),
+      'KMP算法-理解能力': clamp(0.74 - week * 0.008),
+      '二叉树-问题分析与应用能力': clamp(0.68 - week * 0.006)
+    })),
+    '关键字': buildWeekMap((week) => ({
+      '快速排序': clamp(0.73 - week * 0.006),
+      'KMP算法': clamp(0.75 - week * 0.008),
+      '二叉树': clamp(0.69 - week * 0.006)
+    })),
+    '能力': buildWeekMap((week) => ({
+      '工具使用能力': clamp(0.71 - week * 0.006),
+      '理解能力': clamp(0.76 - week * 0.005),
+      '问题分析与应用能力': clamp(0.69 - week * 0.005),
+      '解决方案设计与开发能力': clamp(0.63 - week * 0.004)
+    }))
+  };
+}
+
 function buildWeekMap(factory) {
-  return Object.fromEntries(
-    Array.from({ length: 16 }, (_, index) => {
-      const week = index + 1;
-      return [`第${week}周`, week <= 8 ? factory(index) : {}];
-    })
-  );
+  return Object.fromEntries(weekKeys.map((weekKey, index) => [weekKey, factory(index)]));
 }
 
 function clamp(value) {
