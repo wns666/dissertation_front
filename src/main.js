@@ -7,6 +7,7 @@ import { WordCloudPanel } from './components/WordCloudPanel';
 import { VerticalKwaTreeChart } from './components/VerticalKwaTreeChart';
 import { KnowledgeUnitTreeChart } from './components/KnowledgeUnitTreeChart';
 import { CourseReportLayout, StudentReportLayout } from './components/ReportLayouts';
+import { APP_CONFIG } from './config';
 import {
   avg,
   averageOfMap,
@@ -17,7 +18,6 @@ import {
   getOrderedWeekEntries,
   getTrendText,
   latestNonEmptyEntry,
-  sum,
   toDecimal,
   toPercentNumber,
   uniqueBy
@@ -32,7 +32,33 @@ const ROUTES = [
   { path: '/evaluation/studentAdvice', label: '学生总结优化建议', needStudent: true }
 ];
 
-const STORAGE_KEY = 'teaching-evaluation-dashboard-state-v2';
+const PAGE_TITLES = {
+  '/evaluation/stuUintEva': {
+    title: '学生评价',
+    subtitle: '学生潜力画像与适应能力画像'
+  },
+  '/evaluation/overallEvaluation': {
+    title: '总体评价',
+    subtitle: '学生参与度、课程参与度与课程总结优化建议'
+  },
+  '/evaluation/classroomPortrait': {
+    title: '课程画像',
+    subtitle: '能力、关键字、KWA 与知识单元画像'
+  },
+  '/evaluation/homeworkPortrait': {
+    title: '作业画像',
+    subtitle: '学生作业 KWA、能力与关键字画像'
+  },
+  '/evaluation/studentPortrait': {
+    title: '学生课程画像',
+    subtitle: '学生课程 KWA、能力、关键字与知识单元画像'
+  },
+  '/evaluation/studentAdvice': {
+    title: '学生总结优化建议',
+    subtitle: '学生个性化学习评估报告'
+  }
+};
+
 const app = document.getElementById('app');
 const api = createEvaluationApi({ useMock: false, baseURL: '' });
 const activeViews = [];
@@ -42,76 +68,63 @@ bootstrap();
 function bootstrap() {
   renderShell();
   bindGlobalEvents();
-  hydrateToolbar();
-  navigate(location.pathname === '/' ? '/evaluation/stuUintEva' : location.pathname, false);
+  const fallback = '/evaluation/stuUintEva';
+  const initialPath = ROUTES.some((item) => item.path === location.pathname) ? location.pathname : fallback;
+  navigate(initialPath, false);
 }
 
 function renderShell() {
   app.innerHTML = `
     <div class="te-app">
       <aside class="te-sidebar">
-        <div class="te-brand">课程教学评价系统</div>
-        <div class="te-brand-note">默认走真实后端接口</div>
-        <nav class="te-nav">
-          ${ROUTES.map((route) => `<button class="te-nav__item" data-route="${route.path}">${route.label}</button>`).join('')}
-        </nav>
+        <div class="te-brand">教学评估</div>
+        <div class="te-brand-note">课程与学生画像展示</div>
+        <nav class="te-nav" id="routeNav"></nav>
+        <div class="te-sidebar-foot">
+          <div class="te-sidebar-foot__label">当前配置</div>
+          <div class="te-sidebar-foot__value">课程：${escapeHtml(APP_CONFIG.courseId || '-')}</div>
+          <div class="te-sidebar-foot__value">学生：${escapeHtml(APP_CONFIG.studentId || '-')}</div>
+        </div>
       </aside>
       <main class="te-main">
         <header class="te-header">
           <div>
-            <h1 class="te-page-title" data-role="page-title"></h1>
-            <div class="te-page-subtitle">开发环境通过 Vite 代理转发到 localhost:8000，接口均按 POST + query 参数发送。</div>
-          </div>
-          <div class="te-toolbar">
-            <label class="te-input-wrap"><span>课程ID</span><input class="te-input" id="courseId" placeholder="请输入课程ID" /></label>
-            <label class="te-input-wrap"><span>学生ID</span><input class="te-input" id="studentId" placeholder="请输入学生ID" /></label>
-            <button class="te-button" id="reloadButton">加载当前页面</button>
+            <h1 class="te-page-title" id="pageTitle"></h1>
+            <div class="te-page-subtitle" id="pageSubtitle"></div>
           </div>
         </header>
-        <div class="te-alert te-alert--info">当前为真实接口模式。若后端未启动或未允许跨域，请先确认 <code>localhost:8000</code> 可访问。</div>
         <div class="te-alert te-alert--error" id="pageError" style="display:none;"></div>
         <section id="pageRoot"></section>
       </main>
     </div>
   `;
+  renderNav();
+}
+
+function renderNav() {
+  const nav = document.getElementById('routeNav');
+  nav.innerHTML = ROUTES.map((route) => `
+    <button class="te-nav__item${route.path === location.pathname ? ' is-active' : ''}" data-route="${route.path}" type="button">
+      ${route.label}
+    </button>
+  `).join('');
 }
 
 function bindGlobalEvents() {
-  app.querySelector('.te-nav').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-route]');
-    if (!button) return;
-    navigate(button.dataset.route);
-  });
-  document.getElementById('reloadButton').addEventListener('click', () => navigate(location.pathname || '/evaluation/stuUintEva', false));
-  ['courseId', 'studentId'].forEach((id) => {
-    document.getElementById(id).addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        persistToolbar();
-        navigate(location.pathname || '/evaluation/stuUintEva', false);
-      }
-    });
-    document.getElementById(id).addEventListener('change', persistToolbar);
-  });
   window.addEventListener('popstate', () => navigate(location.pathname, false));
   window.addEventListener('resize', () => activeViews.forEach((view) => view.resize?.()));
-}
-
-function hydrateToolbar() {
-  const params = new URLSearchParams(location.search);
-  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-  document.getElementById('courseId').value = params.get('courseid') || stored.courseId || '';
-  document.getElementById('studentId').value = params.get('stuid') || stored.studentId || '';
-}
-
-function persistToolbar() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(readState()));
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-route]');
+    if (!button) return;
+    navigate(button.dataset.route, true);
+  });
 }
 
 function readState() {
-  return {
-    courseId: document.getElementById('courseId').value.trim(),
-    studentId: document.getElementById('studentId').value.trim()
-  };
+  const params = new URLSearchParams(location.search);
+  const courseId = APP_CONFIG.useQueryOverride ? (params.get('courseid') || APP_CONFIG.courseId || '').trim() : (APP_CONFIG.courseId || '').trim();
+  const studentId = APP_CONFIG.useQueryOverride ? (params.get('stuid') || APP_CONFIG.studentId || '').trim() : (APP_CONFIG.studentId || '').trim();
+  return { courseId, studentId };
 }
 
 function setError(message = '') {
@@ -129,16 +142,13 @@ function clearViews() {
 function navigate(path, push = true) {
   const route = ROUTES.find((item) => item.path === path) || ROUTES[0];
   if (push && route.path !== location.pathname) {
-    history.pushState({}, '', `${route.path}${buildSearch(readState())}`);
-  } else if (!push) {
-    history.replaceState({}, '', `${route.path}${buildSearch(readState())}`);
+    history.pushState({}, '', route.path);
+  } else if (!push && route.path !== location.pathname) {
+    history.replaceState({}, '', route.path);
   }
-  document.querySelector('[data-role="page-title"]').textContent = route.label;
-  document.querySelectorAll('.te-nav__item').forEach((button) => {
-    button.classList.toggle('is-active', button.dataset.route === route.path);
-  });
+  setHeader(route.path);
+  renderNav();
   setError('');
-  persistToolbar();
   clearViews();
   renderRoute(route).catch((error) => {
     console.error(error);
@@ -146,19 +156,17 @@ function navigate(path, push = true) {
   });
 }
 
-function buildSearch(state) {
-  const params = new URLSearchParams();
-  if (state.courseId) params.set('courseid', state.courseId);
-  if (state.studentId) params.set('stuid', state.studentId);
-  const query = params.toString();
-  return query ? `?${query}` : '';
+function setHeader(path) {
+  const info = PAGE_TITLES[path] || PAGE_TITLES['/evaluation/stuUintEva'];
+  document.getElementById('pageTitle').textContent = info.title;
+  document.getElementById('pageSubtitle').textContent = info.subtitle;
 }
 
 async function renderRoute(route) {
   const root = document.getElementById('pageRoot');
   const state = readState();
-  if (!state.courseId) throw new Error('请先输入课程ID。');
-  if (route.needStudent && !state.studentId) throw new Error('当前页面需要输入学生ID。');
+  if (!state.courseId) throw new Error('src/config.js 中缺少 courseId 配置。');
+  if (route.needStudent && !state.studentId) throw new Error('src/config.js 中缺少 studentId 配置。');
 
   switch (route.path) {
     case '/evaluation/stuUintEva':
@@ -409,13 +417,6 @@ function buildMetric(label, value, ratio, hint, color) {
   return { label, value, ratio: Math.max(0, Math.min(100, Number(ratio) || 0)), hint, color };
 }
 
-function buildWeeksFromPortrait(data) {
-  const maps = [data.kwa, data['关键字'], data['能力'], data['知识单元']].filter(Boolean);
-  const first = maps.find((item) => Object.keys(item || {}).length) || {};
-  const weeks = getOrderedWeekEntries(first).map(([week]) => week);
-  return weeks.length ? weeks : Array.from({ length: 16 }, (_, index) => buildWeekLabel(index));
-}
-
 function isWeekHasData(data, weekLabel) {
   return ['kwa', '关键字', '能力', '知识单元'].some((key) => {
     const value = data[key]?.[weekLabel];
@@ -434,4 +435,14 @@ function stripMeta(data = {}) {
 
 function ensureOk(resp) {
   if (!resp || resp.code !== 200) throw new Error(resp?.msg || '接口返回异常');
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[char]));
 }

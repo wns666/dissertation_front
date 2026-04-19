@@ -26,11 +26,11 @@ export class CourseReportLayout {
     const adviceRows = Array.isArray(section2['教学建议']) ? section2['教学建议'] : [];
     const classAdvice = Array.isArray(section3['班级层面建议']) ? section3['班级层面建议'] : [];
     const individualAdvice = Array.isArray(section3['个体层面建议']) ? section3['个体层面建议'] : [];
-    const traceRows = [
-      ...normalizeTraceRows(section4['归因分析溯源'], '归因分析溯源'),
-      ...normalizeTraceRows(section4['建议生成溯源'], '建议生成溯源'),
-      ...normalizeTraceRows(section4['话术润色溯源'], '话术润色溯源'),
-      ...normalizeTraceRows(section4['一致性评估结论'], '一致性评估')
+    const traceGroups = [
+      { title: '归因分析溯源', data: section4['归因分析溯源'] },
+      { title: '建议生成溯源', data: section4['建议生成溯源'] },
+      { title: '话术润色溯源', data: section4['话术润色溯源'] },
+      { title: '一致性评估', data: section4['一致性评估结论'] }
     ];
 
     this.el.innerHTML = `
@@ -108,9 +108,7 @@ export class CourseReportLayout {
 
         <section class="te-section-block">
           <div class="te-section-title">📖 专业知识溯源 & 一致性评估</div>
-          <div class="te-trace-box">
-            ${traceRows.length ? traceRows.map(renderTraceItem).join('') : '<div class="te-empty">暂无专业知识溯源内容</div>'}
-          </div>
+          ${renderTraceGroups(traceGroups, '暂无专业知识溯源内容')}
         </section>
       </div>
     `;
@@ -146,11 +144,11 @@ export class StudentReportLayout {
     const polishedStudentKey = Object.keys(section4).find((key) => key.includes('个体层面评价与建议'));
     const polishedStudent = polishedStudentKey && Array.isArray(section4[polishedStudentKey]) ? section4[polishedStudentKey] : [];
     const polishedClass = Array.isArray(section4['班级层面评价与建议']) ? section4['班级层面评价与建议'] : [];
-    const traceRows = [
-      ...normalizeTraceRows(section5['归因分析溯源'], '归因分析溯源'),
-      ...normalizeTraceRows(section5['建议生成溯源'], '建议生成溯源'),
-      ...normalizeTraceRows(section5['话术润色溯源'], '话术润色溯源'),
-      ...normalizeTraceRows(section5['一致性评估结论'], '一致性评估')
+    const traceGroups = [
+      { title: '归因分析溯源', data: section5['归因分析溯源'] },
+      { title: '建议生成溯源', data: section5['建议生成溯源'] },
+      { title: '话术润色溯源', data: section5['话术润色溯源'] },
+      { title: '一致性评估', data: section5['一致性评估结论'] }
     ];
 
     this.el.innerHTML = `
@@ -221,9 +219,7 @@ export class StudentReportLayout {
 
         <section class="te-section-block">
           <div class="te-section-title">💬 建议依据与说明</div>
-          <div class="te-trace-box">
-            ${traceRows.length ? traceRows.map(renderTraceItem).join('') : '<div class="te-empty">暂无建议依据说明</div>'}
-          </div>
+          ${renderTraceGroups(traceGroups, '暂无建议依据说明')}
         </section>
       </div>
     `;
@@ -395,15 +391,79 @@ function normalizeTraceRows(input, groupTitle, subgroup = '') {
   return [{ groupTitle, subgroup, text: input }];
 }
 
-function renderTraceItem(item = {}) {
-  const title = item['groupTitle'] || '溯源';
-  const subgroup = item['subgroup'] ? ` / ${sanitizeText(item['subgroup'])}` : '';
-  if (item.text) {
-    return `<div class="te-trace-item"><strong>${sanitizeText(title)}${subgroup}</strong>：${sanitizeText(item.text)}</div>`;
+function renderTraceGroups(groups = [], emptyText = '暂无内容') {
+  const validGroups = groups.filter((item) => item && item.data);
+  if (!validGroups.length) {
+    return `<div class="te-trace-grid"><div class="te-trace-panel"><div class="te-empty">${sanitizeText(emptyText)}</div></div></div>`;
   }
-  const main = item['生成内容中的归因'] || item['生成内容中的建议'] || item['建议标题'] || item['归因原文'] || item['所用话术模板'] || item['结论'] || item['评价话术模板'] || '';
-  const detail = item['对应的知识库条目'] || item['对应策略库条目'] || item['策略来源原文'] || item['模板结构解析'] || item['详细评估'] || item['溯源说明'] || item['模板来源'] || item['对应的策略库条目'] || item['建议话术模板'] || item['衔接与语气'] || '';
-  return `<div class="te-trace-item"><strong>${sanitizeText(title)}${subgroup}</strong>：${sanitizeText(main)}${detail ? ` —— ${sanitizeText(detail)}` : ''}</div>`;
+  return `
+    <div class="te-trace-grid">
+      ${validGroups.map((group) => renderTraceGroup(group.title, group.data)).join('')}
+    </div>
+  `;
+}
+
+function renderTraceGroup(title, data) {
+  const rows = normalizeTraceRows(data, title);
+  if (!rows.length) {
+    return `
+      <div class="te-trace-panel">
+        <div class="te-trace-panel__title">${sanitizeText(title)}</div>
+        <div class="te-empty">暂无内容</div>
+      </div>
+    `;
+  }
+  const subgroupMap = new Map();
+  rows.forEach((row) => {
+    const key = row.subgroup || '__root__';
+    if (!subgroupMap.has(key)) subgroupMap.set(key, []);
+    subgroupMap.get(key).push(row);
+  });
+  const body = [...subgroupMap.entries()].map(([subgroup, items]) => `
+    <div class="te-trace-subgroup">
+      ${subgroup !== '__root__' ? `<div class="te-trace-subgroup__title">${sanitizeText(subgroup)}</div>` : ''}
+      <div class="te-trace-entry-list">${items.map(renderTraceEntry).join('')}</div>
+    </div>
+  `).join('');
+  return `
+    <div class="te-trace-panel">
+      <div class="te-trace-panel__title">${sanitizeText(title)}</div>
+      <div class="te-trace-panel__body">${body}</div>
+    </div>
+  `;
+}
+
+function renderTraceEntry(item = {}) {
+  if (item.text) {
+    return `<div class="te-trace-entry"><div class="te-trace-entry__text">${sanitizeText(item.text)}</div></div>`;
+  }
+  const lead = item['生成内容中的归因']
+    || item['生成内容中的建议']
+    || item['建议标题']
+    || item['归因原文']
+    || item['所用话术模板']
+    || item['结论']
+    || item['评价话术模板']
+    || item['建议内容']
+    || '说明';
+  const detailParts = [
+    item['对应的知识库条目'],
+    item['对应策略库条目'],
+    item['策略来源原文'],
+    item['模板结构解析'],
+    item['详细评估'],
+    item['溯源说明'],
+    item['模板来源'],
+    item['建议话术模板'],
+    item['衔接与语气'],
+    item['对应知识库条目']
+  ].filter(Boolean).map((part) => sanitizeText(part));
+  return `
+    <div class="te-trace-entry">
+      <div class="te-trace-entry__lead">${sanitizeText(lead)}</div>
+      ${detailParts.length ? `<div class="te-trace-entry__text">${detailParts.join('；')}</div>` : ''}
+    </div>
+  `;
 }
 
 function extractRiskText(text = '') {
