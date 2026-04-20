@@ -27,8 +27,8 @@ const ROUTES = [
   { path: '/evaluation/stuUintEva', label: '学生评价' },
   { path: '/evaluation/overallEvaluation', label: '总体评价', needCourse: true },
   { path: '/evaluation/classroomPortrait', label: '课程画像', needCourse: true },
-  { path: '/evaluation/homeworkPortrait', label: '作业画像', needCourse: true, needStudent: true },
-  { path: '/evaluation/studentPortrait', label: '学生课程画像', needCourse: true, needStudent: true },
+  { path: '/evaluation/homeworkPortrait', label: '作业画像', needCourse: true },
+  { path: '/evaluation/studentPortrait', label: '学生课程画像', needCourse: true },
   { path: '/evaluation/studentAdvice', label: '学生总结优化建议', needCourse: true, needStudent: true }
 ];
 
@@ -47,11 +47,11 @@ const PAGE_TITLES = {
   },
   '/evaluation/homeworkPortrait': {
     title: '作业画像',
-    subtitle: '学生作业 KWA、能力与关键字画像'
+    subtitle: '先选择学生，再查看作业 KWA、能力与关键字画像'
   },
   '/evaluation/studentPortrait': {
     title: '学生课程画像',
-    subtitle: '学生课程 KWA、能力、关键字与知识单元画像'
+    subtitle: '先选择学生，再查看课程 KWA、能力、关键字与知识单元画像'
   },
   '/evaluation/studentAdvice': {
     title: '学生总结优化建议',
@@ -347,36 +347,114 @@ async function renderOverallEvaluation(root, state) {
 }
 
 async function renderPortraitPage(root, state, type) {
+  if (type === 'course') {
+    root.innerHTML = '<div id="portraitContent"></div>';
+    await renderWeeklyPortraitContent(document.getElementById('portraitContent'), {
+      response: await api.getCourseKwa(state.courseId),
+      type,
+      selectedName: ''
+    });
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="te-student-eval">
+      <aside class="te-card te-student-list-card">
+        <div class="te-student-list-head">
+          <div class="te-page-panel-title">学生列表</div>
+          <div class="te-page-panel-subtitle">点击学生姓名后查看${type === 'homework' ? '作业画像' : '学生课程画像'}</div>
+        </div>
+        <div class="te-student-list" id="portraitStudentList"></div>
+      </aside>
+      <section class="te-student-eval-main">
+        <div class="te-alert te-alert--info te-alert--compact" id="portraitHint">正在加载学生列表…</div>
+        <div id="portraitContent"></div>
+      </section>
+    </div>
+  `;
+
+  const listResp = await api.getStudentList();
+  ensureOk(listResp);
+  const students = Array.isArray(listResp.data) ? listResp.data : [];
+  const hintEl = document.getElementById('portraitHint');
+  const studentListEl = document.getElementById('portraitStudentList');
+  const portraitRoot = document.getElementById('portraitContent');
+  if (!students.length) {
+    hintEl.textContent = '当前暂无可展示的学生映射名单。';
+    portraitRoot.innerHTML = '';
+    return;
+  }
+
+  let selectedId = students.some((item) => item.stuid === state.studentId) ? state.studentId : students[0].stuid;
+  let requestToken = 0;
+
+  const renderStudentList = () => {
+    studentListEl.innerHTML = students.map((item) => `
+      <button class="te-student-list__item${item.stuid === selectedId ? ' is-active' : ''}" data-student-item="${escapeHtml(item.stuid)}" type="button">
+        <span class="te-student-list__name">${escapeHtml(item.stuName || item.stuid)}</span>
+      </button>
+    `).join('');
+  };
+
+  const loadPortrait = async (stuid) => {
+    selectedId = stuid;
+    renderStudentList();
+    updateSearchParams({ stuid });
+    hintEl.textContent = '正在加载学生画像…';
+    const currentToken = ++requestToken;
+    const response = await (type === 'homework'
+      ? api.getStudentHomeworkKwa(stuid, state.courseId)
+      : api.getStudentKwa(stuid, state.courseId));
+    if (currentToken !== requestToken) return;
+    ensureOk(response);
+    const studentName = response.data?.stuName || students.find((item) => item.stuid === stuid)?.stuName || stuid;
+    await renderWeeklyPortraitContent(portraitRoot, {
+      response,
+      type,
+      selectedName: studentName
+    });
+    hintEl.textContent = `当前学生：${studentName}`;
+  };
+
+  studentListEl.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-student-item]');
+    if (!button) return;
+    const stuid = button.getAttribute('data-student-item');
+    if (!stuid || stuid === selectedId) return;
+    loadPortrait(stuid).catch((error) => {
+      console.error(error);
+      setError(error.message || '学生画像加载失败');
+    });
+  });
+
+  renderStudentList();
+  await loadPortrait(selectedId);
+}
+
+async function renderWeeklyPortraitContent(root, { response, type, selectedName = '' }) {
   const showKnowledgeUnit = type !== 'homework';
   root.innerHTML = `
     <section class="te-card">
       <div class="te-portrait-head">
         <div>
-          <div class="te-page-panel-title">${type === 'course' ? '课程画像' : type === 'homework' ? '作业画像' : '学生课程画像'}</div>
-          <div class="te-page-panel-subtitle" id="weekMeta"></div>
+          <div class="te-page-panel-title">${type === 'course' ? '课程画像' : type === 'homework' ? '作业画像' : '学生课程画像'}${selectedName ? ` · ${escapeHtml(selectedName)}` : ''}</div>
+          <div class="te-page-panel-subtitle" data-role="weekMeta"></div>
         </div>
       </div>
       <div class="te-portrait-list">
-        <section class="te-portrait-card"><div id="abilityPanel" class="te-chart te-chart--portrait"></div></section>
-        <section class="te-portrait-card"><div id="keywordPanel"></div></section>
-        <section class="te-portrait-card"><div id="kwaPanel" class="te-chart te-chart--portrait"></div></section>
-        ${showKnowledgeUnit ? '<section class="te-portrait-card"><div id="unitPanel" class="te-chart te-chart--portrait"></div></section>' : ''}
+        <section class="te-portrait-card"><div data-role="abilityPanel" class="te-chart te-chart--portrait"></div></section>
+        <section class="te-portrait-card"><div data-role="keywordPanel"></div></section>
+        <section class="te-portrait-card"><div data-role="kwaPanel" class="te-chart te-chart--portrait"></div></section>
+        ${showKnowledgeUnit ? '<section class="te-portrait-card"><div data-role="unitPanel" class="te-chart te-chart--portrait"></div></section>' : ''}
       </div>
       <div class="te-slider-row te-slider-row--bottom">
-        <button class="te-slider__arrow" id="weekPrev" type="button">‹</button>
-        <input class="te-slider__range" id="weekRange" type="range" min="0" max="0" step="1" value="0" />
-        <button class="te-slider__arrow" id="weekNext" type="button">›</button>
+        <button class="te-slider__arrow" data-role="weekPrev" type="button">‹</button>
+        <input class="te-slider__range" data-role="weekRange" type="range" min="0" max="0" step="1" value="0" />
+        <button class="te-slider__arrow" data-role="weekNext" type="button">›</button>
       </div>
     </section>
   `;
 
-  const response = await (type === 'course'
-    ? api.getCourseKwa(state.courseId)
-    : type === 'homework'
-      ? api.getStudentHomeworkKwa(state.studentId, state.courseId)
-      : api.getStudentKwa(state.studentId, state.courseId));
-
-  ensureOk(response);
   const data = response.data || {};
   const weekKeys = [data['能力'], data['关键字'], data.kwa, showKnowledgeUnit ? data['知识单元'] : null]
     .filter(Boolean)
@@ -392,24 +470,37 @@ async function renderPortraitPage(root, state, type) {
   let currentIndex = Math.max(0, finalWeeks.findLastIndex((week) => isWeekHasData(data, week)));
   if (currentIndex < 0) currentIndex = 0;
 
-  const range = document.getElementById('weekRange');
+  const cleanup = root._portraitCleanup;
+  if (typeof cleanup === 'function') cleanup();
+
+  const range = root.querySelector('[data-role="weekRange"]');
+  const prevBtn = root.querySelector('[data-role="weekPrev"]');
+  const nextBtn = root.querySelector('[data-role="weekNext"]');
+  const weekMeta = root.querySelector('[data-role="weekMeta"]');
   range.max = String(Math.max(finalWeeks.length - 1, 0));
   range.value = String(currentIndex);
 
-  const keywordPanel = new WordCloudPanel(document.getElementById('keywordPanel'));
-  const abilityPanel = new RadarProfileChart(document.getElementById('abilityPanel'));
-  const kwaPanel = new VerticalKwaTreeChart(document.getElementById('kwaPanel'));
-  const unitPanel = showKnowledgeUnit ? new KnowledgeUnitTreeChart(document.getElementById('unitPanel')) : null;
-  activeViews.push(keywordPanel, abilityPanel, kwaPanel);
-  if (unitPanel) activeViews.push(unitPanel);
+  const keywordPanel = new WordCloudPanel(root.querySelector('[data-role="keywordPanel"]'));
+  const abilityPanel = new RadarProfileChart(root.querySelector('[data-role="abilityPanel"]'));
+  const kwaPanel = new VerticalKwaTreeChart(root.querySelector('[data-role="kwaPanel"]'));
+  const unitPanel = showKnowledgeUnit ? new KnowledgeUnitTreeChart(root.querySelector('[data-role="unitPanel"]')) : null;
+  const views = [keywordPanel, abilityPanel, kwaPanel, unitPanel].filter(Boolean);
+  activeViews.push(...views);
+  root._portraitCleanup = () => {
+    views.forEach((view) => {
+      const index = activeViews.indexOf(view);
+      if (index >= 0) activeViews.splice(index, 1);
+      view.destroy?.();
+    });
+  };
 
   const sync = (index) => {
     currentIndex = Number(index);
     range.value = String(currentIndex);
-    document.getElementById('weekPrev').disabled = currentIndex <= 0;
-    document.getElementById('weekNext').disabled = currentIndex >= finalWeeks.length - 1;
+    prevBtn.disabled = currentIndex <= 0;
+    nextBtn.disabled = currentIndex >= finalWeeks.length - 1;
     const weekLabel = finalWeeks[currentIndex] || buildWeekLabel(0);
-    document.getElementById('weekMeta').textContent = `当前展示${weekLabel}，已评价${evaluatedCount}周`;
+    weekMeta.textContent = `当前展示${weekLabel}，已评价${evaluatedCount}周`;
     abilityPanel.render(data['能力']?.[weekLabel] || {}, '能力画像', { legendName: '个人能力值', expectedName: '期望值', showExpected: true });
     keywordPanel.render('关键字画像', `当前展示${weekLabel}，已评价${evaluatedCount}周`, data['关键字']?.[weekLabel] || {});
     kwaPanel.render('KWA画像', `当前展示${weekLabel}，已评价${evaluatedCount}周`, data.kwa?.[weekLabel] || {});
@@ -417,8 +508,8 @@ async function renderPortraitPage(root, state, type) {
   };
 
   range.addEventListener('input', (event) => sync(event.target.value));
-  document.getElementById('weekPrev').addEventListener('click', () => sync(Math.max(currentIndex - 1, 0)));
-  document.getElementById('weekNext').addEventListener('click', () => sync(Math.min(currentIndex + 1, finalWeeks.length - 1)));
+  prevBtn.addEventListener('click', () => sync(Math.max(currentIndex - 1, 0)));
+  nextBtn.addEventListener('click', () => sync(Math.min(currentIndex + 1, finalWeeks.length - 1)));
   sync(currentIndex);
 }
 
