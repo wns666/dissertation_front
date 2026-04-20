@@ -8,7 +8,8 @@ import {
   mockStudentKwaResponse,
   mockStudentHomeworkKwaResponse,
   mockCourseOptResponse,
-  mockStudentOptResponse
+  mockStudentOptResponse,
+  mockStudentListResponse
 } from './mock';
 
 const PREFIX = '/evaluation/dissertation';
@@ -24,6 +25,7 @@ export function createEvaluationApi(options = {}) {
   const client = createHttpClient({ baseURL, request });
 
   const finalEndpoints = {
+    studentList: `${PREFIX}/studentlist`,
     courseJoin: `${PREFIX}/coursejoin`,
     studentJoin: `${PREFIX}/studentjoin`,
     studentPotential: `${PREFIX}/studentpotential`,
@@ -39,17 +41,20 @@ export function createEvaluationApi(options = {}) {
   const withMock = (mockValue, fn) => useMock ? Promise.resolve(mockValue) : fn();
 
   return {
+    getStudentList() {
+      return withMock(mockStudentListResponse, () => client.post(finalEndpoints.studentList));
+    },
     getCourseJoin(courseId) {
       return withMock(mockCourseJoinResponse, () => client.post(finalEndpoints.courseJoin, { courseid: courseId }));
     },
     getStudentJoin(courseId) {
       return withMock(mockStudentJoinResponse, () => client.post(finalEndpoints.studentJoin, { courseid: courseId }));
     },
-    getStudentPotential(stuId, courseId) {
-      return withMock(mockStudentPotentialResponse, () => client.post(finalEndpoints.studentPotential, { stuid: stuId, courseid: courseId }));
+    getStudentPotential(stuId) {
+      return withMock(mockStudentPotentialResponse, () => client.post(finalEndpoints.studentPotential, { stuid: stuId }));
     },
-    getStudentAdapt(stuId, courseId) {
-      return withMock(mockStudentAdaptResponse, () => client.post(finalEndpoints.studentAdapt, { stuid: stuId, courseid: courseId }));
+    getStudentAdapt(stuId) {
+      return withMock(mockStudentAdaptResponse, () => client.post(finalEndpoints.studentAdapt, { stuid: stuId }));
     },
     getCourseKwa(courseId) {
       return withMock(mockCourseKwaResponse, () => client.post(finalEndpoints.courseKwa, { courseid: courseId }));

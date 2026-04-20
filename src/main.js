@@ -24,18 +24,18 @@ import {
 } from './utils/format';
 
 const ROUTES = [
-  { path: '/evaluation/stuUintEva', label: '学生评价', needStudent: true },
-  { path: '/evaluation/overallEvaluation', label: '总体评价' },
-  { path: '/evaluation/classroomPortrait', label: '课程画像' },
-  { path: '/evaluation/homeworkPortrait', label: '作业画像', needStudent: true },
-  { path: '/evaluation/studentPortrait', label: '学生课程画像', needStudent: true },
-  { path: '/evaluation/studentAdvice', label: '学生总结优化建议', needStudent: true }
+  { path: '/evaluation/stuUintEva', label: '学生评价' },
+  { path: '/evaluation/overallEvaluation', label: '总体评价', needCourse: true },
+  { path: '/evaluation/classroomPortrait', label: '课程画像', needCourse: true },
+  { path: '/evaluation/homeworkPortrait', label: '作业画像', needCourse: true, needStudent: true },
+  { path: '/evaluation/studentPortrait', label: '学生课程画像', needCourse: true, needStudent: true },
+  { path: '/evaluation/studentAdvice', label: '学生总结优化建议', needCourse: true, needStudent: true }
 ];
 
 const PAGE_TITLES = {
   '/evaluation/stuUintEva': {
     title: '学生评价',
-    subtitle: '学生潜力画像与适应能力画像'
+    subtitle: '学生列表、潜力画像与适应能力画像'
   },
   '/evaluation/overallEvaluation': {
     title: '总体评价',
@@ -127,6 +127,17 @@ function readState() {
   return { courseId, studentId };
 }
 
+function updateSearchParams(patch = {}) {
+  if (!APP_CONFIG.useQueryOverride) return;
+  const params = new URLSearchParams(location.search);
+  Object.entries(patch || {}).forEach(([key, value]) => {
+    if (value == null || value === '') params.delete(key);
+    else params.set(key, value);
+  });
+  const nextUrl = `${location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+  history.replaceState({}, '', nextUrl);
+}
+
 function setError(message = '') {
   const el = document.getElementById('pageError');
   el.textContent = message;
@@ -141,10 +152,11 @@ function clearViews() {
 
 function navigate(path, push = true) {
   const route = ROUTES.find((item) => item.path === path) || ROUTES[0];
+  const nextUrl = `${route.path}${location.search}`;
   if (push && route.path !== location.pathname) {
-    history.pushState({}, '', route.path);
+    history.pushState({}, '', nextUrl);
   } else if (!push && route.path !== location.pathname) {
-    history.replaceState({}, '', route.path);
+    history.replaceState({}, '', nextUrl);
   }
   setHeader(route.path);
   renderNav();
@@ -165,7 +177,7 @@ function setHeader(path) {
 async function renderRoute(route) {
   const root = document.getElementById('pageRoot');
   const state = readState();
-  if (!state.courseId) throw new Error('src/config.js 中缺少 courseId 配置。');
+  if (route.needCourse && !state.courseId) throw new Error('src/config.js 中缺少 courseId 配置。');
   if (route.needStudent && !state.studentId) throw new Error('src/config.js 中缺少 studentId 配置。');
 
   switch (route.path) {
@@ -194,26 +206,85 @@ async function renderRoute(route) {
 
 async function renderStudentEvaluation(root, state) {
   root.innerHTML = `
-    <div class="te-grid te-grid--two">
-      <section class="te-card"><div class="te-chart te-chart--mid" id="potentialChart"></div></section>
-      <section class="te-card"><div class="te-chart te-chart--mid" id="adaptChart"></div></section>
+    <div class="te-student-eval">
+      <aside class="te-card te-student-list-card">
+        <div class="te-student-list-head">
+          <div class="te-page-panel-title">学生列表</div>
+          <div class="te-page-panel-subtitle">点击学生姓名后查看潜力画像与适应能力画像</div>
+        </div>
+        <div class="te-student-list" id="studentList"></div>
+      </aside>
+      <section class="te-student-eval-main">
+        <div class="te-alert te-alert--info te-alert--compact" id="studentEvalHint">正在加载学生列表…</div>
+        <div class="te-grid te-grid--two">
+          <section class="te-card"><div class="te-chart te-chart--mid" id="potentialChart"></div></section>
+          <section class="te-card"><div class="te-chart te-chart--mid" id="adaptChart"></div></section>
+        </div>
+      </section>
     </div>
   `;
 
-  const [potentialResp, adaptResp] = await Promise.all([
-    api.getStudentPotential(state.studentId, state.courseId),
-    api.getStudentAdapt(state.studentId, state.courseId)
-  ]);
-  ensureOk(potentialResp);
-  ensureOk(adaptResp);
+  const listResp = await api.getStudentList();
+  ensureOk(listResp);
+  const students = Array.isArray(listResp.data) ? listResp.data : [];
+  if (!students.length) {
+    document.getElementById('studentEvalHint').textContent = '当前暂无可展示的学生映射名单。';
+    return;
+  }
 
-  const potential = stripMeta(potentialResp.data);
-  const adapt = stripMeta(adaptResp.data);
   const potentialChart = new RadarProfileChart(document.getElementById('potentialChart'));
   const adaptChart = new RadarProfileChart(document.getElementById('adaptChart'));
-  potentialChart.render(potential, `潜力画像 · ${potentialResp.data.stuName || '当前学生'}`, { legendName: '潜力值', showExpected: false });
-  adaptChart.render(adapt, `适应能力画像 · ${adaptResp.data.stuName || '当前学生'}`, { legendName: '适应值', showExpected: false });
   activeViews.push(potentialChart, adaptChart);
+
+  const studentListEl = document.getElementById('studentList');
+  const hintEl = document.getElementById('studentEvalHint');
+  let selectedId = students.some((item) => item.stuid === state.studentId) ? state.studentId : students[0].stuid;
+  let requestToken = 0;
+
+  const renderStudentList = () => {
+    studentListEl.innerHTML = students.map((item) => `
+      <button class="te-student-list__item${item.stuid === selectedId ? ' is-active' : ''}" data-student-item="${escapeHtml(item.stuid)}" type="button">
+        <span class="te-student-list__name">${escapeHtml(item.stuName || item.stuid)}</span>
+      </button>
+    `).join('');
+  };
+
+  const loadStudent = async (stuid) => {
+    selectedId = stuid;
+    renderStudentList();
+    hintEl.textContent = '正在加载学生画像…';
+    updateSearchParams({ stuid });
+    const currentToken = ++requestToken;
+
+    const [potentialResp, adaptResp] = await Promise.all([
+      api.getStudentPotential(stuid),
+      api.getStudentAdapt(stuid)
+    ]);
+    if (currentToken !== requestToken) return;
+    ensureOk(potentialResp);
+    ensureOk(adaptResp);
+
+    const potential = stripMeta(potentialResp.data);
+    const adapt = stripMeta(adaptResp.data);
+    const studentName = potentialResp.data?.stuName || adaptResp.data?.stuName || students.find((item) => item.stuid === stuid)?.stuName || '当前学生';
+    potentialChart.render(potential, `潜力画像 · ${studentName}`, { legendName: '潜力值', showExpected: false });
+    adaptChart.render(adapt, `适应能力画像 · ${studentName}`, { legendName: '适应值', showExpected: false });
+    hintEl.textContent = `当前学生：${studentName}`;
+  };
+
+  studentListEl.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-student-item]');
+    if (!button) return;
+    const stuid = button.getAttribute('data-student-item');
+    if (!stuid || stuid === selectedId) return;
+    loadStudent(stuid).catch((error) => {
+      console.error(error);
+      setError(error.message || '学生画像加载失败');
+    });
+  });
+
+  renderStudentList();
+  await loadStudent(selectedId);
 }
 
 async function renderOverallEvaluation(root, state) {
@@ -357,8 +428,8 @@ async function renderStudentAdvice(root, state) {
   const [studentOptResp, studentKwaResp, potentialResp, adaptResp, studentJoinResp, courseJoinResp] = await Promise.all([
     api.getStudentOpt(state.studentId, state.courseId),
     api.getStudentKwa(state.studentId, state.courseId),
-    api.getStudentPotential(state.studentId, state.courseId),
-    api.getStudentAdapt(state.studentId, state.courseId),
+    api.getStudentPotential(state.studentId),
+    api.getStudentAdapt(state.studentId),
     api.getStudentJoin(state.courseId),
     api.getCourseJoin(state.courseId)
   ]);

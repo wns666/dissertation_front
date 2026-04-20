@@ -24,28 +24,34 @@ export const mockStudentJoinResponse = {
   code: 200,
   msg: 'student join success',
   data: {
-    U_12950090: [0.81, 0.77, 0.73, 0.69, 0.72, 0.70, 0.68, 0.66, 0.64, 0.62, 0.60, 0.58, 0.56],
-    U_12950091: [0.73, 0.70, 0.00, 0.68, 0.64, 0.63, 0.61, 0.60, 0.57, 0.54, 0.53, 0.51, 0.49],
-    U_12950092: [0.65, 0.68, 0.62, 0.66, 0.69, 0.72, 0.70, 0.71, 0.67, 0.65, 0.62, 0.61, 0.58],
-    U_12950093: [0.59, 0.63, 0.60, 0.58, 0.61, 0.66, 0.64, 0.62, 0.59, 0.55, 0.52, 0.50, 0.47],
-    U_12950094: [0.88, 0.84, 0.82, 0.79, 0.76, 0.73, 0.71, 0.68, 0.66, 0.65, 0.63, 0.60, 0.58]
+    '李*': [0.81, 0.77, 0.73, 0.69, 0.72, 0.70, 0.68, 0.66, 0.64, 0.62, 0.60, 0.58, 0.56],
+    '赵*': [0.73, 0.70, 0.00, 0.68, 0.64, 0.63, 0.61, 0.60, 0.57, 0.54, 0.53, 0.51, 0.49],
+    '徐*': [0.65, 0.68, 0.62, 0.66, 0.69, 0.72, 0.70, 0.71, 0.67, 0.65, 0.62, 0.61, 0.58],
+    '王*': [0.59, 0.63, 0.60, 0.58, 0.61, 0.66, 0.64, 0.62, 0.59, 0.55, 0.52, 0.50, 0.47],
+    '孙*': [0.88, 0.84, 0.82, 0.79, 0.76, 0.73, 0.71, 0.68, 0.66, 0.65, 0.63, 0.60, 0.58]
   }
 };
 
 export const mockStudentNames = {
-  U_12950090: '王*',
-  U_12950091: '李*',
-  U_12950092: '张*',
-  U_12950093: '赵*',
-  U_12950094: '孙*'
+  '508110840-92dde0fc-f046-43e7-817d-f13920eb68b2': '李*',
+  '508110840-2e1580b2-3fc3-4c26-bdc6-8dea03d33ff7': '赵*',
+  '508110840-00f3d8d9-64ee-48eb-bf8e-5eeb46e450a8': '徐*',
+  '508110840-79dde0fc-f046-43e7-817d-f13920eb68b2': '王*',
+  '508110840-12dde0fc-f046-43e7-817d-f13920eb68b2': '孙*'
+};
+
+export const mockStudentListResponse = {
+  code: 200,
+  msg: 'student list success',
+  data: Object.entries(mockStudentNames).map(([stuid, stuName]) => ({ stuid, stuName }))
 };
 
 export const mockStudentPotentialResponse = {
   code: 200,
   msg: 'student potential success',
   data: {
-    stuId: 'U_12950090',
-    stuName: '王*',
+    stuId: '508110840-92dde0fc-f046-43e7-817d-f13920eb68b2',
+    stuName: '李*',
     '学习敏锐度与初次认识效能': 0.81,
     '知识迁移率与巩固速率': 0.74,
     '挑战偏好与学术韧性': 0.62,
@@ -57,8 +63,8 @@ export const mockStudentAdaptResponse = {
   code: 200,
   msg: 'student adapt success',
   data: {
-    stuId: 'U_12950090',
-    stuName: '王*',
+    stuId: '508110840-92dde0fc-f046-43e7-817d-f13920eb68b2',
+    stuName: '李*',
     '难度适应系数': 0.72,
     '知识广度与深度适应性': 0.68,
     '知识迁移速率': 0.63,
@@ -122,13 +128,13 @@ export const mockStudentOptResponse = {
 export const mockCourseKwaResponse = {
   code: 200,
   msg: 'course kwa success',
-  data: buildMasteryPayload('C_770738', null, 0.0)
+  data: buildMasteryPayload('1508003654-0002235a-e516-4d53-a433-6d46512d9ba9', null, 0.0)
 };
 
 export const mockStudentKwaResponse = {
   code: 200,
   msg: 'student kwa success',
-  data: buildMasteryPayload('C_770738', 'U_12950090', -0.06)
+  data: buildMasteryPayload('1508003654-0002235a-e516-4d53-a433-6d46512d9ba9', '508110840-92dde0fc-f046-43e7-817d-f13920eb68b2', -0.06)
 };
 
 export const mockStudentHomeworkKwaResponse = {
@@ -139,7 +145,7 @@ export const mockStudentHomeworkKwaResponse = {
 
 function buildMasteryPayload(courseId, stuId, shift = 0) {
   return {
-    ...(stuId ? { stuId, stuName: '王*' } : {}),
+    ...(stuId ? { stuId, stuName: mockStudentNames[stuId] || '李*' } : {}),
     courseId,
     kwa: buildWeekMap((week) => ({
       'AVL树-研究能力': clamp(0.86 - week * 0.012 + shift),
@@ -189,8 +195,8 @@ function buildMasteryPayload(courseId, stuId, shift = 0) {
 
 function buildHomeworkPayload() {
   return {
-    stuId: 'U_12950090',
-    stuName: '王*',
+    stuId: '508110840-92dde0fc-f046-43e7-817d-f13920eb68b2',
+    stuName: '李*',
     courseId: 'C_770738',
     kwa: buildWeekMap((week) => ({
       '快速排序-工具使用能力': clamp(0.71 - week * 0.006),
