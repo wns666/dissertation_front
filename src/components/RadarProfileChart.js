@@ -13,14 +13,14 @@ export class RadarProfileChart {
       showExpected = true
     } = options;
     const items = Object.entries(map || {}).map(([name, value]) => ({ name, value: toPercentNumber(value) }));
+    const actualValues = items.map((item) => item.value);
     const expected = items.map(() => 100);
 
     this.chart.setOption({
       tooltip: {
         trigger: 'item',
-        formatter(params) {
-          const values = params.value || [];
-          return items.map((item, index) => `${item.name}：${values[index]}%`).join('<br/>');
+        formatter() {
+          return items.map((item, index) => `${item.name}：${actualValues[index]}%`).join('<br/>');
         }
       },
       legend: {

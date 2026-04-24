@@ -24,12 +24,25 @@ import {
 } from './utils/format';
 
 const ROUTES = [
-  { path: '/evaluation/stuUintEva', label: '学生评价' },
-  { path: '/evaluation/overallEvaluation', label: '总体评价', needCourse: true },
-  { path: '/evaluation/classroomPortrait', label: '课程画像', needCourse: true },
-  { path: '/evaluation/homeworkPortrait', label: '作业画像', needCourse: true },
-  { path: '/evaluation/studentPortrait', label: '学生课程画像', needCourse: true },
-  { path: '/evaluation/studentAdvice', label: '学生总结优化建议', needCourse: true, needStudent: true }
+  { path: '/evaluation/stuUintEva', label: '学生评价', group: 'student' },
+  { path: '/evaluation/overallEvaluation', label: '总体评价', needCourse: true, group: 'course' },
+  { path: '/evaluation/classroomPortrait', label: '课程画像', needCourse: true, group: 'course' },
+  { path: '/evaluation/homeworkPortrait', label: '作业画像', needCourse: true, group: 'student' },
+  { path: '/evaluation/studentPortrait', label: '学生课程画像', needCourse: true, group: 'student' },
+  { path: '/evaluation/studentAdvice', label: '学生总结优化建议', needCourse: true, needStudent: true, group: 'student' }
+];
+
+const ROUTE_GROUPS = [
+  {
+    label: '课程视角',
+    key: 'course',
+    items: ROUTES.filter((item) => item.group === 'course')
+  },
+  {
+    label: '学生视角',
+    key: 'student',
+    items: ROUTES.filter((item) => item.group === 'student')
+  }
 ];
 
 const PAGE_TITLES = {
@@ -79,11 +92,10 @@ function renderShell() {
       <aside class="te-sidebar">
         <div class="te-brand">教学评估</div>
         <div class="te-brand-note">课程与学生画像展示</div>
-        <nav class="te-nav" id="routeNav"></nav>
+        <nav class="te-nav te-nav--grouped" id="routeNav"></nav>
         <div class="te-sidebar-foot">
-          <div class="te-sidebar-foot__label">当前配置</div>
-          <div class="te-sidebar-foot__value">课程：${escapeHtml(APP_CONFIG.courseId || '-')}</div>
-          <div class="te-sidebar-foot__value">学生：${escapeHtml(APP_CONFIG.studentId || '-')}</div>
+          <div class="te-sidebar-foot__label">导航说明</div>
+          <div class="te-sidebar-foot__value">课程名称与学生姓名显示在页面顶部。</div>
         </div>
       </aside>
       <main class="te-main">
@@ -91,6 +103,7 @@ function renderShell() {
           <div>
             <h1 class="te-page-title" id="pageTitle"></h1>
             <div class="te-page-subtitle" id="pageSubtitle"></div>
+            <div class="te-context-row" id="pageContext"></div>
           </div>
         </header>
         <div class="te-alert te-alert--error" id="pageError" style="display:none;"></div>
@@ -103,10 +116,17 @@ function renderShell() {
 
 function renderNav() {
   const nav = document.getElementById('routeNav');
-  nav.innerHTML = ROUTES.map((route) => `
-    <button class="te-nav__item${route.path === location.pathname ? ' is-active' : ''}" data-route="${route.path}" type="button">
-      ${route.label}
-    </button>
+  nav.innerHTML = ROUTE_GROUPS.map((group) => `
+    <section class="te-nav-group">
+      <div class="te-nav-group__title">${group.label}</div>
+      <div class="te-nav-group__items">
+        ${group.items.map((route) => `
+          <button class="te-nav__item te-nav__item--sub${route.path === location.pathname ? ' is-active' : ''}" data-route="${route.path}" type="button">
+            ${route.label}
+          </button>
+        `).join('')}
+      </div>
+    </section>
   `).join('');
 }
 
@@ -118,6 +138,40 @@ function bindGlobalEvents() {
     if (!button) return;
     navigate(button.dataset.route, true);
   });
+}
+
+
+function getCourseName(courseId = '') {
+  if (!courseId) return '';
+  return APP_CONFIG.courseNameMap?.[courseId] || courseId;
+}
+
+function setContextInfo({ courseName = '', studentName = '' } = {}) {
+  const el = document.getElementById('pageContext');
+  if (!el) return;
+  const chips = [];
+  if (courseName) {
+    chips.push(`<span class="te-context-chip"><span class="te-context-chip__label">课程</span><span class="te-context-chip__value">${escapeHtml(courseName)}</span></span>`);
+  }
+  if (studentName) {
+    chips.push(`<span class="te-context-chip"><span class="te-context-chip__label">学生</span><span class="te-context-chip__value">${escapeHtml(studentName)}</span></span>`);
+  }
+  el.innerHTML = chips.join('');
+  el.style.display = chips.length ? 'flex' : 'none';
+}
+
+function buildRouteContext(route, state) {
+  const courseName = getCourseName(state.courseId);
+  if (route.path === '/evaluation/stuUintEva') {
+    return { courseName, studentName: '请选择学生' };
+  }
+  if (route.path === '/evaluation/homeworkPortrait' || route.path === '/evaluation/studentPortrait' || route.path === '/evaluation/studentAdvice') {
+    return { courseName, studentName: state.studentId ? '加载中…' : '请选择学生' };
+  }
+  if (route.group === 'course') {
+    return { courseName };
+  }
+  return { courseName };
 }
 
 function readState() {
@@ -158,25 +212,26 @@ function navigate(path, push = true) {
   } else if (!push && route.path !== location.pathname) {
     history.replaceState({}, '', nextUrl);
   }
-  setHeader(route.path);
+  const state = readState();
+  setHeader(route.path, buildRouteContext(route, state));
   renderNav();
   setError('');
   clearViews();
-  renderRoute(route).catch((error) => {
+  renderRoute(route, state).catch((error) => {
     console.error(error);
     setError(error.message || '页面加载失败');
   });
 }
 
-function setHeader(path) {
+function setHeader(path, context = {}) {
   const info = PAGE_TITLES[path] || PAGE_TITLES['/evaluation/stuUintEva'];
   document.getElementById('pageTitle').textContent = info.title;
   document.getElementById('pageSubtitle').textContent = info.subtitle;
+  setContextInfo(context);
 }
 
-async function renderRoute(route) {
+async function renderRoute(route, state = readState()) {
   const root = document.getElementById('pageRoot');
-  const state = readState();
   if (route.needCourse && !state.courseId) throw new Error('src/config.js 中缺少 courseId 配置。');
   if (route.needStudent && !state.studentId) throw new Error('src/config.js 中缺少 studentId 配置。');
 
@@ -270,6 +325,7 @@ async function renderStudentEvaluation(root, state) {
     potentialChart.render(potential, `潜力画像 · ${studentName}`, { legendName: '潜力值', showExpected: false });
     adaptChart.render(adapt, `适应能力画像 · ${studentName}`, { legendName: '适应值', showExpected: false });
     hintEl.textContent = `当前学生：${studentName}`;
+    setContextInfo({ courseName: getCourseName(state.courseId), studentName });
   };
 
   studentListEl.addEventListener('click', (event) => {
@@ -312,26 +368,40 @@ async function renderOverallEvaluation(root, state) {
 
   const latestKnowledge = latestNonEmptyEntry(courseKwaResp.data['知识单元'] || {})[1];
   const latestKeyword = latestNonEmptyEntry(courseKwaResp.data['关键字'] || {})[1];
-  const courseValues = Object.entries(courseJoinResp.data || {}).filter(([key]) => key !== '预测值').map(([, value]) => toDecimal(value));
-  const prediction = toDecimal(courseJoinResp.data?.['预测值']);
+  const courseSummary = courseOptResp.data?.['一、班级整体状态描述'] || {};
+  const courseFocus = courseSummary['需要关注的重点'] || {};
+  const courseMetricsSource = courseSummary['关键数据指标'] || {};
+  const courseOtherMetrics = courseMetricsSource['其他班级指标'] || {};
+  const courseValues = Object.entries(courseJoinResp.data || {})
+    .filter(([key, value]) => !String(key).includes('预测') && value != null && value !== '')
+    .map(([, value]) => toDecimal(value));
+  const joinPrediction = extractPredictionValue(courseJoinResp.data || {});
+  const reportPrediction = toDecimal(courseOtherMetrics['未来参与度预测']);
+  const prediction = reportPrediction > 0 ? reportPrediction : joinPrediction;
   const studentRows = Object.entries(studentJoinResp.data || {});
-  const riskStudents = studentRows.filter(([, row]) => toDecimal((row || []).at(-1)) < 0.5).map(([name]) => name);
+  const computedRiskStudents = studentRows.filter(([, row]) => toDecimal((row || []).at(-1)) < 0.5).map(([name]) => name);
+  const focusRiskStudents = Array.isArray(courseFocus['风险学生']) ? courseFocus['风险学生'] : [];
+  const riskStudents = focusRiskStudents.length ? focusRiskStudents : computedRiskStudents;
   const latestKnowledgeFlat = flattenKnowledge(latestKnowledge);
   const strongTags = latestKnowledgeFlat.filter((item) => item.value >= 0.75).slice(0, 4).map((item) => `${item.name} ${toPercentNumber(item.value)}%`);
   const weakTags = latestKnowledgeFlat.filter((item) => item.value <= 0.55).slice(0, 4).map((item) => `${item.name} ${toPercentNumber(item.value)}%`);
+  const totalStudents = Math.max(studentRows.length, riskStudents.length, 1);
+  const riskRatio = riskStudents.length / totalStudents;
   const metrics = [
     buildMetric('课程掌握指数 (CPI)', formatDecimal(avg(Object.values(latestKeyword || {}))), avg(Object.values(latestKeyword || {})) * 100, `趋势：${formatDecimal(avg(courseValues.slice(-5)))} → ${formatDecimal(avg(courseValues))}`),
     buildMetric('学生参与均值', formatDecimal(avg(courseValues)), avg(courseValues) * 100, `范围：${formatDecimal(Math.min(...courseValues, 1))}~${formatDecimal(Math.max(...courseValues, 0))}`),
     buildMetric('预测参与度', formatDecimal(prediction), prediction * 100, getTrendText(courseValues)),
-    buildMetric('高风险比例', `${Math.round((riskStudents.length / Math.max(studentRows.length, 1)) * 100)}%`, (riskStudents.length / Math.max(studentRows.length, 1)) * 100, `${riskStudents.length}/${studentRows.length} 人`),
+    buildMetric('高风险比例', `${Math.round(riskRatio * 100)}%`, riskRatio * 100, `${riskStudents.length}/${totalStudents} 人`),
     buildMetric('知识单元均值', formatDecimal(avg(latestKnowledgeFlat.map((item) => item.value))), avg(latestKnowledgeFlat.map((item) => item.value)) * 100, `有效节点：${latestKnowledgeFlat.length}`)
   ];
+  setContextInfo({ courseName: getCourseName(state.courseId) });
+
   const report = new CourseReportLayout(document.getElementById('courseReport'));
   report.render(courseOptResp.data, {
-    studentCount: studentRows.length,
+    studentCount: totalStudents,
     trendText: getTrendText(courseValues),
     highRiskStudents: riskStudents.slice(0, 5),
-    riskRatioText: `${Math.round((riskStudents.length / Math.max(studentRows.length, 1)) * 100)}%（${riskStudents.length}人）`,
+    riskRatioText: `${Math.round(riskRatio * 100)}%（${riskStudents.length}人）`,
     predictionText: formatDecimal(prediction),
     metrics,
     strongTags,
@@ -349,6 +419,7 @@ async function renderOverallEvaluation(root, state) {
 async function renderPortraitPage(root, state, type) {
   if (type === 'course') {
     root.innerHTML = '<div id="portraitContent"></div>';
+    setContextInfo({ courseName: getCourseName(state.courseId) });
     await renderWeeklyPortraitContent(document.getElementById('portraitContent'), {
       response: await api.getCourseKwa(state.courseId),
       type,
@@ -414,6 +485,7 @@ async function renderPortraitPage(root, state, type) {
       selectedName: studentName
     });
     hintEl.textContent = `当前学生：${studentName}`;
+    setContextInfo({ courseName: getCourseName(state.courseId), studentName });
   };
 
   studentListEl.addEventListener('click', (event) => {
@@ -552,6 +624,8 @@ async function renderStudentAdvice(root, state) {
     buildMetric('作业平均分 / 预测', formatDecimal(predictedParticipation), predictedParticipation * 100, `预测参与：${formatDecimal(predictedParticipation)}`)
   ];
 
+  setContextInfo({ courseName: getCourseName(state.courseId), studentName: studentName || '当前学生' });
+
   const report = new StudentReportLayout(document.getElementById('studentReport'));
   report.render(studentOptResp.data, {
     studentName,
@@ -569,6 +643,13 @@ async function renderStudentAdvice(root, state) {
       `关键字均值 ${formatDecimal(averageOfMap(latestKeyword))}，能力均值 ${formatDecimal(averageOfMap(latestAbility))}。`
     ]
   });
+}
+
+function extractPredictionValue(map = {}) {
+  const direct = map?.['预测值'];
+  if (direct != null && direct !== '') return toDecimal(direct);
+  const matched = Object.entries(map || {}).find(([key]) => String(key).includes('预测'));
+  return matched ? toDecimal(matched[1]) : 0;
 }
 
 function flattenKnowledge(unitMap = {}) {
